@@ -9,9 +9,16 @@ on:
     branches: ['**']
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release etiketi (örn. v1.0.0). Dolu ise APK+IPA derlenip Release oluşturulur."
+        required: false
+        default: ''
 
 env:
   FLUTTER_VERSION: 3.44.4
+  # Sürüm adı: etiket push'unda etiketten, elle tetiklemede girdiden alınır
+  VER: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.tag != '' && github.event.inputs.tag || 'dev') }}
 
 jobs:
   test:
@@ -64,7 +71,7 @@ jobs:
         run: |
           mkdir -p out
           cp build/app/outputs/flutter-apk/app-release.apk \
-             "out/CeyhanCAD-${{ github.ref_name }}-android.apk"
+             "out/CeyhanCAD-${{ env.VER }}-android.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -95,7 +102,7 @@ jobs:
         run: |
           mkdir -p out Payload
           cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -qry "out/CeyhanCAD-${{ github.ref_name }}-ios-unsigned.ipa" Payload
+          zip -qry "out/CeyhanCAD-${{ env.VER }}-ios-unsigned.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
@@ -105,7 +112,7 @@ jobs:
   release:
     name: GitHub Release
     needs: [android, ios]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -117,17 +124,19 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          name: CeyhanCAD ${{ github.ref_name }}
+          tag_name: ${{ env.VER }}
+          target_commitish: ${{ github.sha }}
+          name: CeyhanCAD ${{ env.VER }}
           files: dist/*
           body: |
-            ## CeyhanCAD ${{ github.ref_name }}
+            ## CeyhanCAD ${{ env.VER }}
 
             Profesyonel, hafif ve mobil odaklı 2D CAD uygulaması.
 
             ### 📥 Kurulum
 
             **Android (APK)**
-            1. `CeyhanCAD-${{ github.ref_name }}-android.apk` dosyasını indirin.
+            1. `CeyhanCAD-${{ env.VER }}-android.apk` dosyasını indirin.
             2. Telefonunuzda *Ayarlar → Güvenlik → Bilinmeyen kaynaklardan kuruluma izin ver* seçeneğini açın.
             3. APK'ya dokunup kurulumu tamamlayın.
 
